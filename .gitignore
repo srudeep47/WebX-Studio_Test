@@ -1,0 +1,45 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Node / Next.js / Vite
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Secrets & environment files (ONLY *.env.example templates should be committed)
+.env
+.env.*
+!.env.example
+WebX-Studio/.env.mvp.*
+
+# Persistent runtime state & local databases
+state/
+checkpoints/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.dump
+*.backup
+*.log
+
+# Keys & certificates
+*.pem
+*.key
+*.p12
+*.pfx
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+deploy/.artifacts/
