@@ -26,6 +26,7 @@ from app.adapters.build_provider import (
 )
 from app.checkpoints import RunCheckpointStore, compute_source_hash
 from app.graph import build_graph, resume_graph
+from app.internal_bridge import register_internal_routes
 from app.llm_router import RateLimitQuotaError
 from app.model import ModelServiceError, create_model
 from app.policy import (
@@ -156,6 +157,11 @@ def create_app(
             result = _plain_state(result)
             run_status = result.get("status", "failed")
             runtime["store"].update_run(run_id, run_status, result)
+            if "sync_workspace" in runtime:
+                try:
+                    await runtime["sync_workspace"](run_id, run_status, result)
+                except Exception as sync_exc:
+                    logger.warning("Workspace sync failed for %s: %s", run_id, sync_exc)
             if run_status not in _PAUSED_STATES | _TERMINAL_STATES:
                 await progress(
                     run_id,
@@ -642,6 +648,16 @@ def create_app(
     if _PUBLIC_DIR.is_dir():
         application.mount("/mock", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-mock")
         application.mount("/", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-ui")
+
+    register_internal_routes(
+        application,
+        config,
+        runtime,
+        execute_graph,
+        launch,
+        launch_resume,
+        progress,
+    )
 
     return application
 
