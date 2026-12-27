@@ -645,10 +645,8 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
-    if _PUBLIC_DIR.is_dir():
-        application.mount("/mock", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-mock")
-        application.mount("/", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-ui")
-
+    # Register /internal/runs/* BEFORE mounting StaticFiles("/") catch-all,
+    # otherwise POST /internal/runs/* hits StaticFiles and returns 405 Method Not Allowed.
     register_internal_routes(
         application,
         config,
@@ -658,6 +656,10 @@ def create_app(
         launch_resume,
         progress,
     )
+
+    if _PUBLIC_DIR.is_dir():
+        application.mount("/mock", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-mock")
+        application.mount("/", StaticFiles(directory=_PUBLIC_DIR, html=True), name="studio-ui")
 
     return application
 
