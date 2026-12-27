@@ -702,14 +702,40 @@ def build_graph(
             "quality_review",
             "Code quality agent is reviewing the candidate (Groq).",
         )
-        # Compact file contents so large generated apps don't blow Groq context limits.
+        # Keep payload well under Groq free-tier 8,000 TPM limit:
+        # send key source excerpts and a compact verification summary (no giant install logs).
+        priority_limits = {
+            "frontend/src/App.jsx": 2500,
+            "backend/app/main.py": 2500,
+            "backend/app/schemas.py": 1200,
+            "frontend/package.json": 600,
+            "backend/requirements.txt": 400,
+        }
         compact_files = [
             {
                 "path": f["path"],
-                "content": f["content"][:6000] if len(f["content"]) > 6000 else f["content"],
+                "content": (
+                    f["content"][: priority_limits[f["path"]]]
+                    if f["path"] in priority_limits
+                    else f["content"][:400]
+                ),
             }
             for f in state.get("candidate", [])
         ]
+        plan = state.get("plan") or {}
+        compact_contract = {
+            "title": plan.get("title", ""),
+            "entities": plan.get("entities", []),
+            "api_operations": plan.get("api_operations", []),
+        }
+        verif = state.get("verification") or {}
+        compact_verif = {
+            "passed": verif.get("passed"),
+            "checks": [
+                {"name": c.get("name"), "passed": c.get("passed")}
+                for c in verif.get("checks", [])
+            ],
+        }
         response = await _generate_with_progress(
             model,
             progress,
@@ -721,9 +747,9 @@ def build_graph(
             prompts.QUALITY,
             _json_context(
                 {
-                    "contract": state["plan"],
+                    "contract": compact_contract,
                     "candidate_files": compact_files,
-                    "static_verification": state.get("verification", {}),
+                    "static_verification": compact_verif,
                 }
             ),
             QualityReview,

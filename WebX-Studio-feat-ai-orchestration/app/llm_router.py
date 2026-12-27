@@ -239,14 +239,14 @@ class HybridLLMRouter:
                         model_id, messages, temperature, use_json_mode=False
                     )
 
-                if response.status_code == 429:
+                if response.status_code in {413, 429}:
                     wait_s = parse_retry_delay(response, default_seconds=4.0 + attempt * 3.0)
                     daily = is_daily_quota_error(response.text)
-                    if not daily and attempt + 1 < max_attempts:
+                    if response.status_code == 429 and not daily and attempt + 1 < max_attempts:
                         await asyncio.sleep(wait_s + random.uniform(0.2, 0.8))
                         continue
                     raise RateLimitQuotaError(
-                        f"Groq rate limit reached for {model_id} (daily={daily}).",
+                        f"Groq rate/TPM limit reached for {model_id} (HTTP {response.status_code}).",
                         provider="groq",
                         daily_quota=daily,
                         retry_after_seconds=wait_s,
