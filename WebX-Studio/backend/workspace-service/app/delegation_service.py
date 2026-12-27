@@ -98,8 +98,11 @@ def reassign_run(user_id, project_id, run_id, dsn=None):
             deny()
         # Completed runs may be redispatched only to recover the approval receipt.
         # Issuance and renewal still reject completed runs unconditionally.
-        if ctx["status"] not in ACTIVE | {"awaiting_user_approval", "completed"}:
+        if ctx["status"] not in ACTIVE | {"awaiting_user_approval", "completed", "failed"}:
             raise HTTPException(409, "Run is not active")
+        if ctx["status"] == "failed":
+            conn.execute("UPDATE orchestration.agent_runs SET status='running' WHERE id=%s", (run_id,))
+            ctx["status"] = "running"
         conn.execute("UPDATE orchestration.run_delegation_grants SET revoked_at=now() WHERE run_id=%s", (run_id,))
         secret = _assignment(conn, ctx)
         conn.execute("""UPDATE orchestration.integration_commands SET assignment_id=g.id,

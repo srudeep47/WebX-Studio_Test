@@ -842,6 +842,8 @@ function Studio({ session, setSession, intent, setIntent, notice, setNotice, exp
         </section>}
         {(studio.dispatchFailed || (activeRun && studio.run && !studio.run.agent_available)) &&
           <button className="toolbar-button" onClick={() => act(studio.resume)}>Retry dispatch</button>}
+        {studio.run?.status === "failed" &&
+          <button className="primary-button" onClick={() => act(studio.resume)}>Resume from checkpoint</button>}
         {studio.run?.phase === "awaiting_plan" && studio.run.plan && studio.run.plan_hash && studio.run.status === "running" &&
           <section className="agent-execution"><h3>{studio.run.plan.title}</h3><p>{studio.run.plan.summary}</p>
             <details><summary>Architecture plan</summary><pre>{JSON.stringify(studio.run.plan,null,2)}</pre></details>
