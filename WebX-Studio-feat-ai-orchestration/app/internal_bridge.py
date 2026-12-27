@@ -343,15 +343,22 @@ def register_internal_routes(
                 cmd_state["status"] = "applied"
                 cmd_state["cleanup_status"] = "complete"
             elif kind == "preview_start":
-                run = runtime["store"].get_run(run_id)
-                files = (run.get("state") or {}).get("candidate") or [] if run else []
-                binding = runtime["workspace_bindings"].get(run_id, {})
-                await runtime["build_provider"].start_preview(
-                    project_id=verified["project_id"],
-                    run_id=run_id,
-                    candidate_id=binding.get("candidate_id") or str(cmd_payload.get("candidate_id", run_id)),
-                    files=files,
-                )
+                # Fast-path: if AUTO_START_PREVIEW already booted a running Daytona preview for this run,
+                # reuse it immediately instead of tearing it down and waiting 60s for a second sandbox.
+                try:
+                    existing_prev = await runtime["build_provider"].preview_status(run_id)
+                except Exception:
+                    existing_prev = {}
+                if existing_prev.get("status") != "running":
+                    run = runtime["store"].get_run(run_id)
+                    files = (run.get("state") or {}).get("candidate") or [] if run else []
+                    binding = runtime["workspace_bindings"].get(run_id, {})
+                    await runtime["build_provider"].start_preview(
+                        project_id=verified["project_id"],
+                        run_id=run_id,
+                        candidate_id=binding.get("candidate_id") or str(cmd_payload.get("candidate_id", run_id)),
+                        files=files,
+                    )
                 cmd_state["status"] = "applied"
                 cmd_state["cleanup_status"] = "complete"
             elif kind == "preview_stop":
