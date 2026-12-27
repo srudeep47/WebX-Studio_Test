@@ -842,8 +842,10 @@ function Studio({ session, setSession, intent, setIntent, notice, setNotice, exp
         </section>}
         {(studio.dispatchFailed || (activeRun && studio.run && !studio.run.agent_available)) &&
           <button className="toolbar-button" onClick={() => act(studio.resume)}>Retry dispatch</button>}
-        {(studio.run?.status === "failed" || studio.run?.phase === "failed") &&
-          <button className="primary-button" onClick={() => act(studio.resume)}>Resume from checkpoint</button>}
+        {(studio.run?.status === "failed" || studio.run?.phase === "failed" || (studio.run?.status === "running" && studio.run?.phase === "awaiting_user_approval")) &&
+          <button className="primary-button" onClick={() => act(studio.resume)}>
+            {studio.run?.phase === "awaiting_user_approval" ? "Load files & preview" : "Resume from checkpoint"}
+          </button>}
         {studio.run?.phase === "awaiting_plan" && studio.run.plan && studio.run.plan_hash && studio.run.status === "running" &&
           <section className="agent-execution"><h3>{studio.run.plan.title}</h3><p>{studio.run.plan.summary}</p>
             <details><summary>Architecture plan</summary><pre>{JSON.stringify(studio.run.plan,null,2)}</pre></details>
