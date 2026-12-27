@@ -204,6 +204,28 @@ def register_internal_routes(
         runtime["grants"][payload.run_id] = payload.run_authorization_grant
         existing = runtime["store"].get_run(payload.run_id)
         if existing is not None:
+            if existing["status"] in {"paused_rate_limit", "failed"}:
+                overrides = {
+                    "status": "verifying",
+                    "loop_detected": False,
+                    "repair_count": 0,
+                    "seen_error_signatures": [],
+                    "seen_source_hashes": [],
+                    "error_category": "",
+                    "error_detail": "",
+                }
+                await progress(
+                    payload.run_id,
+                    "run",
+                    "verifying",
+                    "Resuming run from saved checkpoint without discarding previous output.",
+                )
+                launch(
+                    payload.run_id,
+                    lambda: execute_graph(payload.run_id, recover=True, state_override=overrides),
+                )
+                asyncio.create_task(sync_run_to_workspace(payload.run_id, "running", existing.get("state") or {}))
+                return {"run_id": payload.run_id, "status": "resuming"}
             asyncio.create_task(
                 sync_run_to_workspace(payload.run_id, existing["status"], existing.get("state") or {})
             )
