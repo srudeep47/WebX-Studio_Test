@@ -173,6 +173,18 @@ def register_internal_routes(
                         "source_hash": binding.get("source_hash"),
                     },
                 )
+            elif status in {"planning", "awaiting_plan", "generating", "verifying", "repairing", "quality_review"}:
+                if not binding.get("marked_running"):
+                    resp = await client.post(
+                        f"{ws_url}/internal/runs/{run_id}/state",
+                        headers=_ws_headers(),
+                        json={
+                            "run_authorization_grant": grant,
+                            "status": "running",
+                        },
+                    )
+                    if resp.status_code < 400:
+                        binding["marked_running"] = True
             elif status in {"failed", "cancelled", "rejected"}:
                 await client.post(
                     f"{ws_url}/internal/runs/{run_id}/state",
@@ -192,6 +204,9 @@ def register_internal_routes(
         runtime["grants"][payload.run_id] = payload.run_authorization_grant
         existing = runtime["store"].get_run(payload.run_id)
         if existing is not None:
+            asyncio.create_task(
+                sync_run_to_workspace(payload.run_id, existing["status"], existing.get("state") or {})
+            )
             return {"run_id": payload.run_id, "status": existing["status"]}
 
         initial_state = {
@@ -228,6 +243,7 @@ def register_internal_routes(
             payload.run_id,
             lambda: execute_graph(payload.run_id, initial_state=initial_state),
         )
+        asyncio.create_task(sync_run_to_workspace(payload.run_id, "planning", initial_state))
         return {"run_id": payload.run_id, "status": "queued"}
 
     @router.post("/{run_id}/view")
