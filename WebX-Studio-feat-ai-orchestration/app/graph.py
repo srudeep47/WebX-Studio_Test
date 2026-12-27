@@ -756,11 +756,16 @@ def build_graph(
             use_coding_llm=False,
         )
         known_paths = {file["path"] for file in state.get("candidate", [])}
-        findings = [
-            finding.model_dump(mode="json")
-            for finding in response.findings
-            if finding.path in known_paths
-        ]
+        verification_passed = bool(state.get("verification", {}).get("passed"))
+        findings = []
+        for finding in response.findings:
+            if finding.path not in known_paths:
+                continue
+            item = finding.model_dump(mode="json")
+            # If Daytona already built & verified the app, never waste tokens looping back to Debugger.
+            if verification_passed and item.get("severity") == "blocking":
+                item["severity"] = "warning"
+            findings.append(item)
         review = {"summary": response.summary, "findings": findings}
         blocking_findings = [item for item in findings if item["severity"] == "blocking"]
         seen_sigs = list(state.get("seen_error_signatures") or [])

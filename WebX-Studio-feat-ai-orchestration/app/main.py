@@ -134,7 +134,20 @@ def create_app(
             elif recover:
                 snapshot = await runtime["graph"].aget_state(cfg)
                 if state_override:
-                    await runtime["graph"].aupdate_state(cfg, state_override)
+                    update_kwargs: dict[str, Any] = {}
+                    # If the previous run already reached END (e.g. stop_failed), LangGraph needs
+                    # `as_node` so `ainvoke(None)` continues from the next node instead of stopping.
+                    if snapshot and not snapshot.next:
+                        vals = snapshot.values or {}
+                        if vals.get("candidate") and vals.get("verification", {}).get("passed"):
+                            update_kwargs["as_node"] = "tester"
+                        elif vals.get("candidate"):
+                            update_kwargs["as_node"] = "generator"
+                        elif vals.get("plan_approved"):
+                            update_kwargs["as_node"] = "plan_approval"
+                        elif vals.get("supervisor_summary"):
+                            update_kwargs["as_node"] = "supervisor"
+                    await runtime["graph"].aupdate_state(cfg, state_override, **update_kwargs)
                     recover_input = None
                 else:
                     recover_input = (
