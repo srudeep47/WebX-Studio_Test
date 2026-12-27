@@ -140,7 +140,7 @@ def register_internal_routes(
                             json={
                                 "run_id": run_id,
                                 "run_authorization_grant": grant,
-                                "scope": "candidate_write",
+                                "scope": "project.candidates.write",
                             },
                         )
                         del_resp.raise_for_status()
