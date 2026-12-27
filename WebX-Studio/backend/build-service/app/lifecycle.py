@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import threading
 import time
@@ -12,6 +13,8 @@ from contextlib import contextmanager
 from app.operations import Operations
 from app.sandbox import DaytonaSandbox, OperationDeadline, delete_owned_sandbox
 from app.settings import Settings
+
+logger = logging.getLogger("build-service.lifecycle")
 
 CLEANUP_SECONDS = 6
 SWEEP_SECONDS = 1
@@ -93,10 +96,12 @@ class Lifecycle:
                         raise OperationDeadline("Preview startup deadline reached")
                     self.store.finish(kind, key, "running", expires_at=time.time() + preview_ttl)
         except TimeoutError:
+            logger.warning("Operation %s/%s timed out", kind, key)
             self.store.finish(kind, key, "timed_out" if kind == "build" else "failed")
         except asyncio.CancelledError:
             self.store.finish(kind, key, "failed")
-        except Exception:
+        except Exception as exc:
+            logger.exception("Operation %s/%s failed: %s", kind, key, exc)
             self.store.finish(kind, key, "failed")
         finally:
             interrupted.set()
